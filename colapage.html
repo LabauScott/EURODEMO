@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EuroCIS LABAU Digital Receipt</title>
+  <!-- 引入 QR Code 生成套件 -->
+  <script src="https://cloudflare.com"></script>
+  <style>
+    body {
+      background-color: #f0f2f5;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      margin: 0;
+      color: #111;
+    }
+
+    .controls {
+      margin-bottom: 16px;
+    }
+    .btn-print {
+      background-color: #004d40;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 4px;
+      font-family: sans-serif;
+    }
+    .btn-print:hover {
+      background-color: #00695c;
+    }
+
+    /* 歐洲超市標準 80mm 熱感應紙寬度 */
+    .receipt-container {
+      width: 80mm;
+      background-color: #fff;
+      padding: 6mm 5mm;
+      box-sizing: border-box;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .text-left { text-align: left; }
+    .bold { font-weight: bold; }
+    .divider {
+      border-top: 1px dashed #333;
+      margin: 8px 0;
+    }
+    .divider-solid {
+      border-top: 1px solid #333;
+      margin: 8px 0;
+    }
+
+    /* 1. 超市招牌與分店資訊 */
+    .market-logo {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      margin-bottom: 2px;
+      font-family: sans-serif;
+    }
+    .market-sub {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      margin-bottom: 6px;
+      font-family: sans-serif;
+    }
+    .merchant-details {
+      font-size: 11px;
+      color: #333;
+    }
+
+    /* 2. 表格通用設定 */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .meta-table td {
+      font-size: 11px;
+      padding: 1px 0;
+    }
+
+    /* 3. 超市商品明細 */
+    .items-table th {
+      border-bottom: 1px dashed #333;
+      padding-bottom: 4px;
+      font-size: 11px;
+    }
+    .items-table td {
+      padding-top: 6px;
+      vertical-align: top;
+    }
+    .item-calc {
+      font-size: 11px;
+      color: #333;
+      padding-top: 1px !important;
+      padding-left: 10px;
+    }
+
+    /* 4. 總計與稅率表 */
+    .total-row td {
+      font-size: 16px;
+      font-weight: bold;
+      padding: 4px 0;
+    }
+    .vat-table th, .vat-table td {
+      font-size: 10px;
+      padding: 2px 0;
+    }
+    .vat-table th {
+      border-bottom: 1px solid #ccc;
+    }
+
+    /* 5. QR Code 與頁尾 */
+    .qr-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 12px 0 8px;
+    }
+    #qrcode {
+      padding: 6px;
+      background: #fff;
+    }
+    .fiscal-box {
+      font-size: 9px;
+      color: #555;
+      word-break: break-all;
+      margin-top: 8px;
+      background: #f9f9f9;
+      padding: 4px;
+      border: 1px solid #eee;
+    }
+
+    /* 列印與轉存 PDF 樣式 */
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+        margin: 0;
+      }
+      .controls {
+        display: none;
+      }
+      .receipt-container {
+        box-shadow: none;
+        width: 80mm;
+        padding: 2mm;
+      }
+      @page {
+        size: 80mm auto;
+        margin: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="receipt-container">
+    <!-- 1. 超市招牌與稅務資訊 -->
+    <div class="text-center">
+      <div class="market-logo">EuroCIS LABAU</div>
+      <div class="market-sub">SMART RETAIL &amp; FRESH MARKET</div>
+      <div class="merchant-details">
+        EuroCIS LABAU Retail GmbH<br>
+        Messeplatz 1, 40474 Düsseldorf<br>
+        Tel: +49 211 456001<br>
+        <span class="bold">VAT ID: DE987654321</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 2. 收銀台與交易編號 -->
+    <table class="meta-table">
+      <tr>
+        <td>Date: 17.12.2026</td>
+        <td class="text-right">Time: 09:41:00</td>
+      </tr>
+      <tr>
+        <td>Lane: 03 / Cashier: 12</td>
+        <td class="text-right">Store: #104</td>
+      </tr>
+      <tr>
+        <td colspan="2" class="bold">Receipt No.: <span id="receipt-no">ECL-2026-0049182</span></td>
+      </tr>
+    </table>
+
+    <div class="divider"></div>
+
+    <!-- 3. 超市商品明細（Zero Sugar Cola x 2 @ 1,25） -->
+    <table class="items-table">
+      <thead>
+        <tr>
+          <th class="text-left">DESCRIPTION</th>
+          <th class="text-right">AMOUNT (EUR)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="bold">Zero Sugar Cola</td>
+          <td class="text-right bold">2,50 A</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="item-calc">2 PCS x € 1,25 &nbsp;&nbsp;[EAN: 5449000131805]</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="divider-solid"></div>
+
+    <!-- 4. 總計金額與付款明細 -->
+    <table>
+      <tr class="total-row">
+        <td>TOTAL (2 Items)</td>
+        <td class="text-right">€ 2,50</td>
+      </tr>
+      <tr>
+        <td>Mastercard Contactless</td>
+        <td class="text-right">€ 2,50</td>
+      </tr>
+      <tr>
+        <td colspan="2" style="font-size: 10px; color: #444;">Auth: 738291 | Terminal: 55019283</td>
+      </tr>
+    </table>
+
+    <div class="divider"></div>
+
+    <!-- 歐洲超市加值稅明細表（飲料適用 19% 標準稅率 A） -->
+    <div class="bold" style="font-size: 11px; margin-bottom: 3px;">VAT SUMMARY</div>
+    <table class="vat-table">
+      <thead>
+        <tr>
+          <th class="text-left">Code</th>
+          <th class="text-right">Rate</th>
+          <th class="text-right">Net</th>
+          <th class="text-right">VAT</th>
+          <th class="text-right">Gross</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>A</td>
+          <td class="text-right">19,0%</td>
+          <td class="text-right">2,10</td>
+          <td class="text-right">0,40</td>
+          <td class="text-right">2,50</td>
+        </tr>
+        <tr class="bold" style="border-top: 1px dashed #999;">
+          <td colspan="2">Total EUR</td>
+          <td class="text-right">2,10</td>
+          <td class="text-right">0,40</td>
+          <td class="text-right">2,50</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="divider"></div>
+
+    <!-- 5. 出口閘門 / 數位收據 QR Code -->
+    <div class="qr-section">
+      <div id="qrcode"></div>
+      <div style="font-size: 10px; margin-top: 4px;">Scan at Self-Checkout Exit Gate</div>
+    </div>
+
+    <div class="text-center" style="font-size: 11px;">
+      Thank you for shopping at EuroCIS LABAU!<br>
+      Keep receipt for exchange within 14 days.
+    </div>
+
+    <!-- 財政防偽簽章（德國 TSE 規範格式） -->
+    <div class="fiscal-box">
+      <span class="bold">TSE Fiscal Data:</span><br>
+      SN: 4f8a2c1e9b7d3a6f0e5c8b2a1d4f7e9c<br>
+      Tx-No: 88412 | Sig: 30918273645
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      const receiptNo = document.getElementById("receipt-no").innerText.trim();
+      new QRCode(document.getElementById("qrcode"), {
+        text: receiptNo,
+        width: 110,
+        height: 110,
+        colorDark : "#000000",
+        colorLight : "#ffffff",
+        correctLevel : QRCode.CorrectLevel.M
+      });
+    });
+  </script>
+
+</body>
+</html>
